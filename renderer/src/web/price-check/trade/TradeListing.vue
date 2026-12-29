@@ -52,15 +52,16 @@
             >
               <div class="px-2">{{ t(":quality") }}</div>
             </th>
-            <th class="trade-table-heading" :class="{ 'w-full': !showSeller }">
+            <!-- Albert 定制版：商家列常駐中間（可點擊跳轉官方市集該商家掛單），上架時間移到最右 -->
+            <th class="trade-table-heading w-full">
+              <div class="px-2">{{ t(":seller") }}</div>
+            </th>
+            <th class="trade-table-heading">
               <div class="pl-4 pr-2">
                 <span class="ml-1" style="padding-left: 0.375rem">{{
                   t(":listed")
                 }}</span>
               </div>
-            </th>
-            <th v-if="showSeller" class="trade-table-heading w-full">
-              <div class="px-2">{{ t(":seller") }}</div>
             </th>
           </tr>
         </thead>
@@ -75,6 +76,7 @@
               :result="result"
               :item="item"
               :show-seller="showSeller"
+              :get-seller-link="makeSellerLink"
               :item-level="filters.itemLevel"
               :quality="filters.quality"
             />
@@ -220,6 +222,25 @@ export default defineComponent({
         : `https://${getTradeEndpoint()}/trade2/search/poe2/${props.filters.trade.league}?q=${JSON.stringify(createTradeRequest(props.filters, props.stats, props.item))}`;
     }
 
+    // Albert 定制版：點擊商家名，跳到官方市集「同物品 + 該商家」篩選結果
+    function makeSellerLink(accountName: string) {
+      const body = createTradeRequest(
+        props.filters,
+        props.stats,
+        props.item,
+      ) as unknown as {
+        query: {
+          filters?: Record<string, { filters: Record<string, unknown> }>;
+        };
+      };
+      body.query.filters ??= {};
+      body.query.filters.trade_filters ??= { filters: {} };
+      body.query.filters.trade_filters.filters.account = {
+        input: accountName,
+      };
+      return `https://${getTradeEndpoint()}/trade2/search/poe2/${props.filters.trade.league}?q=${encodeURIComponent(JSON.stringify(body))}`;
+    }
+
     // Shift Key Detection
     const isShiftPressed = ref(false);
 
@@ -317,6 +338,7 @@ export default defineComponent({
       }),
       showSeller: computed(() => widget.value.showSeller),
       makeTradeLink,
+      makeSellerLink,
       openTradeLink() {
         showBrowser(makeTradeLink());
       },

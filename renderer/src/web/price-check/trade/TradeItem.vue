@@ -49,6 +49,32 @@
     >
       {{ result.quality }}
     </td>
+    <!-- Albert 定制版：商家常駐顯示，點擊跳官方市集該商家掛單 -->
+    <td class="max-w-0 truncate whitespace-nowrap px-2">
+      <span
+        v-if="result.isMine"
+        class="rounded bg-gray-400 px-1 text-gray-800"
+        >{{ t("You") }}</span
+      >
+      <button
+        v-else
+        class="font-sans text-xs text-amber-300 underline decoration-dotted underline-offset-2 hover:text-amber-200"
+        :title="result.accountName"
+        @click.stop="openSeller"
+      >
+        {{ showSeller === "ign" ? result.ign : result.accountName }}
+      </button>
+      <span
+        v-if="result.inDemand"
+        class="ml-1 rounded bg-yellow-500 px-1 text-black"
+        >{{ t("in demand") }}</span
+      >
+      <span
+        v-if="result.gone"
+        class="ml-1 rounded border-2 border-red-500 px-1 text-red-500"
+        >{{ t("Gone") }}</span
+      >
+    </td>
     <td class="whitespace-nowrap pl-4 pr-2">
       <div class="inline-flex items-center">
         <div
@@ -62,38 +88,18 @@
         </div>
       </div>
       <span
-        v-if="!showSeller && result.isMine"
+        v-if="false"
         class="ml-1 rounded bg-gray-400 px-1 text-gray-800"
         >{{ t("You") }}</span
       >
       <span
-        v-if="!showSeller && result.inDemand"
+        v-if="false"
         class="ml-1 rounded bg-yellow-500 px-1 text-black"
         >{{ t("in demand") }}</span
       >
       <span
-        v-if="!showSeller && result.gone"
+        v-if="false"
         class="ml-1 rounded border border-red-500 px-1 text-red-500"
-        >{{ t("Gone") }}</span
-      >
-    </td>
-    <td v-if="showSeller" class="whitespace-nowrap px-2">
-      <span
-        v-if="result.isMine"
-        class="rounded bg-gray-400 px-1 text-gray-800"
-        >{{ t("You") }}</span
-      >
-      <span v-else class="font-sans text-xs">{{
-        showSeller === "ign" ? result.ign : result.accountName
-      }}</span>
-      <span
-        v-if="result.inDemand"
-        class="ml-1 rounded bg-yellow-500 px-1 text-black"
-        >{{ t("in demand") }}</span
-      >
-      <span
-        v-if="!showSeller && result.gone"
-        class="ml-1 rounded border-2 border-red-500 px-1 text-red-500"
         >{{ t("Gone") }}</span
       >
     </td>
@@ -107,6 +113,7 @@
 <script lang="ts">
 import {
   computed,
+  inject,
   defineComponent,
   onBeforeUnmount,
   onMounted,
@@ -149,6 +156,10 @@ export default defineComponent({
       type: [Boolean, String] as PropType<PriceCheckWidget["showSeller"]>,
       default: undefined,
     },
+    getSellerLink: {
+      type: Function as PropType<(accountName: string) => string>,
+      default: undefined,
+    },
     itemLevel: {
       type: Object as PropType<FilterNumeric>,
       default: undefined,
@@ -166,6 +177,7 @@ export default defineComponent({
     const target = ref<HTMLElement>(null!);
     const content = ref<HTMLElement>(null!);
     const { t } = useI18nNs("trade_result");
+    const showBrowser = inject<(url: string) => void>("builtin-browser");
     let instance: Instance;
 
     // Shift Key Detection
@@ -222,6 +234,11 @@ export default defineComponent({
     });
     return {
       t,
+      openSeller() {
+        if (props.getSellerLink && showBrowser) {
+          showBrowser(props.getSellerLink(props.result.accountName));
+        }
+      },
       currencyDisplayName,
       currencyAbbrevDisplayName,
       target,
