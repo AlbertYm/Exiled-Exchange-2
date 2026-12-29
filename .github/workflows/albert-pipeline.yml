@@ -83,6 +83,6 @@ jobs:
         run: |
           npm install
           npm run build
-          # 发布目标指向 Albert 自己的 fork（命令行 -c.publish.* 在 Windows 上解析有问题，改为改配置文件）
-          node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8');s=s.replace(/publish:\n  - \"github\"/,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,6).join('\n'))"
+          # 发布目标指向 Albert 自己的 fork（注意 Windows 检出可能是 CRLF，先统一换行再替换）
+          node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8').replace(/\r\n/g,'\n');s=s.replace(/^publish:[\s\S]*?(?=^\S)/m,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release\n');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,7).join('\n'))"
           npx electron-builder build --win -p always
