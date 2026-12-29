@@ -26,7 +26,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, inject, computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useI18nNs } from "@/web/i18n";
 import { Host } from "@/web/background/IPC";
 import { AppConfig } from "@/web/Config";
 import { PriceCheckWidget } from "@/web/overlay/widgets";
@@ -39,12 +39,14 @@ export default defineComponent({
     },
     text: {
       type: String,
-      default: "Trade",
+      // Albert 定制版 v1.3：接上既有 i18n 鍵 trade_result.trade（繁中「交易」），
+      // 原版預設 "Trade" 查不到鍵、永遠顯示英文
+      default: ":trade",
     },
   },
   setup(props) {
     const showBrowser = inject<(url: string) => void>("builtin-browser")!;
-    const { t } = useI18n();
+    const { t } = useI18nNs("trade_result");
 
     return {
       t,

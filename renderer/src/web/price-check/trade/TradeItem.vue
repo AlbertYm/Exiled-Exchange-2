@@ -10,13 +10,14 @@
         :class="{
           'line-through': false,
         }"
-        >{{ result.priceAmount }} {{ result.priceCurrency
+        >{{ result.priceAmount }}
+        {{ currencyDisplayName(result.priceCurrency)
         }}{{
           result.normalizedPriceCurrency &&
           result.priceCurrency !== result.normalizedPriceCurrency.id &&
           result.priceCurrency !== "divine" &&
           result.normalizedPrice
-            ? ` (${result.normalizedPrice} ${result.normalizedPriceCurrency.abbrev})`
+            ? ` (${result.normalizedPrice} ${currencyAbbrevDisplayName(result.normalizedPriceCurrency.abbrev)})`
             : ""
         }}</span
       >
@@ -122,6 +123,10 @@ import "tippy.js/dist/tippy.css";
 import { AppConfig } from "@/web/Config";
 import { ItemCategory } from "@/parser";
 import TooltipItem from "./TooltipItem.vue";
+import {
+  currencyAbbrevDisplayName,
+  currencyDisplayName,
+} from "./currency-name";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 
 export default defineComponent({
@@ -217,6 +222,8 @@ export default defineComponent({
     });
     return {
       t,
+      currencyDisplayName,
+      currencyAbbrevDisplayName,
       target,
       content,
       isHovered,

@@ -63,7 +63,16 @@ export const useLeagues = createGlobalState(() => {
         (league) => league.id === selectedId.value,
       );
       if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? "")) {
-        if (tradeLeagues.value.length > 2) {
+        // Albert 定制版：首次啟動（或已選聯盟失效）時優先選 Conquerors of Wraeclast，
+        // 找不到才退回上游的預設邏輯；之後使用者在設定裡改的選擇不會被覆蓋。
+        const preferred = tradeLeagues.value.find(
+          (league) =>
+            league.id === "Conquerors of Wraeclast" ||
+            league.text === "Conquerors of Wraeclast",
+        );
+        if (preferred) {
+          selectedId.value = preferred.id;
+        } else if (tradeLeagues.value.length > 2) {
           const TMP_CHALLENGE = 2;
           selectedId.value = tradeLeagues.value[TMP_CHALLENGE].id;
         } else {

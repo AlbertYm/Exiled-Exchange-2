@@ -190,9 +190,11 @@ export default defineComponent({
         lockedInitialSearch: true,
         activateStockFilter: false,
         builtinBrowser: false,
+        // Albert 定制版：Ctrl + D 直接開固定（常駐）查價窗，方便慢慢篩選；
+        // 速查版改為 Alt + D。兩者都可在設定裡修改。
         hotkey: "D",
-        hotkeyHold: "Ctrl",
-        hotkeyLocked: "Ctrl + Alt + D",
+        hotkeyHold: "Alt",
+        hotkeyLocked: "Ctrl + D",
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,

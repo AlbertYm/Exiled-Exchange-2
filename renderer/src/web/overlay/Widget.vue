@@ -418,6 +418,8 @@ export default defineComponent({
 .widget-default-style {
   @apply rounded;
   @apply bg-gray-900;
+  /* Albert 定制版（金黑风）：窗口暗金描边 */
+  border: 1px solid #5f451a;
   box-shadow:
     0 1px 3px 0 rgba(0, 0, 0, 0.75),
     0 1px 2px 0 rgba(0, 0, 0, 0.75);

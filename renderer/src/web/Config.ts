@@ -160,7 +160,8 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: 37,
+  // Albert 定制版：38 為本地遷移（Ctrl + D 改固定查價窗），合併上游時注意版號衝突。
+  configVersion: 38,
   overlayKey: "Shift + Space",
   overlayBackground: "rgba(129, 139, 149, 0.15)",
   overlayBackgroundClose: true,
@@ -206,7 +207,7 @@ export const defaultConfig = (): Config => ({
   logKeys: false,
   accountName: "",
   stashScroll: true,
-  language: "en",
+  language: "cmn-Hant", // Albert 定制版預設：繁體中文（設定中可改）
   preferredTradeSite: "default",
   realm: "pc-ggg",
   fontSize: 16,
@@ -710,6 +711,25 @@ function upgradeConfig(_config: Config): Config {
     itemCheck.showItemCheck = true;
 
     config.configVersion = 37;
+  }
+
+  if (config.configVersion < 38) {
+    // Albert 定制版：若查價快捷鍵仍是上游預設（速查 Ctrl + D、固定
+    // Ctrl + Alt + D），對調為固定 Ctrl + D、速查 Alt + D，方便慢慢篩選。
+    // 使用者自訂過的快捷鍵不動。
+    const priceCheck = config.widgets.find(
+      (w) => w.wmType === "price-check",
+    ) as widget.PriceCheckWidget;
+    if (
+      priceCheck.hotkey === "D" &&
+      priceCheck.hotkeyHold === "Ctrl" &&
+      priceCheck.hotkeyLocked === "Ctrl + Alt + D"
+    ) {
+      priceCheck.hotkeyHold = "Alt";
+      priceCheck.hotkeyLocked = "Ctrl + D";
+    }
+
+    config.configVersion = 38;
   }
 
   /* eslint-enable */

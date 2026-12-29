@@ -3,6 +3,9 @@
     <div class="mb-4 flex flex-col items-center p-2">
       <img class="h-12 w-12" src="/images/jeweler.png" />
       <p class="text-base">Exiled Exchange 2</p>
+      <p class="text-gray-400">
+        Albert 定制版（基於 Exiled Exchange 2，MIT 授權；自動更新預設關閉）
+      </p>
       <p class="">{{ t("app.version", [version]) }}</p>
       <div class="flex gap-2">
         <a

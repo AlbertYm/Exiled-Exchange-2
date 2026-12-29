@@ -25,7 +25,10 @@ const emit = defineEmits<{
 
 <style lang="postcss" module>
 .titlebar {
-  @apply bg-gray-900 text-gray-600;
+  /* Albert 定制版（金黑风）：暗金底边 + 金字标题 */
+  @apply bg-gray-900 text-blue-300;
+  border-bottom: 1px solid theme("colors.blue.800");
+  letter-spacing: 0.04em;
   display: flex;
   justify-content: space-between;
   align-items: center;

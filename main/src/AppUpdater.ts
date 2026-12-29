@@ -23,8 +23,14 @@ export class AppUpdater {
     });
   }
 
+  // Albert 定制版：自動更新指向 Albert 自己的 fork（AlbertYm/Exiled-Exchange-2），
+  // 由 GitHub Actions 同步上游、合併定制改動後發布。--no-updates 可停用。
+  private readonly updatesEnabled = !process.argv.includes("--no-updates");
+
   constructor(private server: ServerEvents) {
-    setInterval(this.check, 16 * 60 * 60 * 1000);
+    if (this.updatesEnabled) {
+      setInterval(this.check, 16 * 60 * 60 * 1000);
+    }
 
     this.server.onEventAnyClient("CLIENT->MAIN::user-action", ({ action }) => {
       if (action === "check-for-update") {
@@ -35,9 +41,12 @@ export class AppUpdater {
     });
 
     // https://www.electron.build/configuration/nsis.html#portable
-    autoUpdater.autoDownload = !process.env.PORTABLE_EXECUTABLE_DIR;
+    autoUpdater.autoDownload =
+      this.updatesEnabled && !process.env.PORTABLE_EXECUTABLE_DIR;
 
-    if (!autoUpdater.autoDownload || process.platform === "darwin") {
+    if (!this.updatesEnabled) {
+      this.noAutoUpdatesReason = "disabled-by-flag";
+    } else if (!autoUpdater.autoDownload || process.platform === "darwin") {
       this.noAutoUpdatesReason = "not-supported";
     } else if (process.argv.includes("--no-updates")) {
       autoUpdater.autoDownload = false;
@@ -74,6 +83,7 @@ export class AppUpdater {
   }
 
   private check = async () => {
+    if (!this.updatesEnabled) return;
     try {
       await autoUpdater.checkForUpdates();
     } catch {

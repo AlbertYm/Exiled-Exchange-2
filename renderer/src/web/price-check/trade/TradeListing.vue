@@ -11,6 +11,19 @@
       <trade-links v-if="list" :get-link="makeTradeLink" />
     </div>
 
+    <div
+      v-if="priceSummary"
+      class="mb-2 rounded border border-amber-700 bg-gray-900 px-2 py-1 text-gray-200"
+    >
+      參考價 ≈
+      <span class="font-poe font-bold text-amber-300">{{
+        priceSummary.text
+      }}</span>
+      <span class="text-gray-400"
+        >（最便宜 {{ priceSummary.count }} 條中位，已剔除異常低價）</span
+      >
+    </div>
+
     <div class="layout-column overflow-y-auto overflow-x-hidden">
       <table class="table-stripped w-full">
         <thead>
@@ -147,11 +160,16 @@ import OnlineFilter from "./OnlineFilter.vue";
 import TradeLinks from "./TradeLinks.vue";
 import TradeItem from "./TradeItem.vue";
 import { useTradeApi } from "./trade-api";
+import { usePoeninja } from "@/web/background/Prices";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ItemSumPrice from "@/web/ui/ItemSumPrice.vue";
 import ExtractionValue from "./ExtractionValue.vue";
+import {
+  currencyAbbrevDisplayName,
+  currencyDisplayName,
+} from "./currency-name";
 
-const slowdown = artificialSlowdown(900);
+const slowdown = artificialSlowdown(200) /* Albert 定制版：原 800-900ms 人為延遲縮短，保留短暫防誤觸/防閃爍 */;
 
 const SHOW_RESULTS = 20;
 
@@ -227,8 +245,48 @@ export default defineComponent({
       window.removeEventListener("keyup", handleKeyUp);
     });
 
+    const { xchgRate, xchgRateCurrency } = usePoeninja();
+
+    // Albert 定制版：價格摘要。取最便宜 10 條歸一化價格（崇高/混沌，神聖按匯率換算），
+    // 剔除低於中位數一半的異常低價（釣魚掛單）後取中位數；樣本 < 3 不顯示。
+    const priceSummary = computed(() => {
+      const values: number[] = [];
+      for (const res of groupedResults.value.slice(0, 10)) {
+        if (!res.normalizedPrice || !res.normalizedPriceCurrency) continue;
+        const amount = Number.parseFloat(res.normalizedPrice);
+        if (!Number.isFinite(amount) || amount <= 0) continue;
+        if (res.normalizedPriceCurrency.id === "div") {
+          if (!xchgRate.value) continue;
+          values.push(amount * xchgRate.value);
+        } else {
+          values.push(amount);
+        }
+      }
+      if (values.length < 3) return null;
+      values.sort((a, b) => a - b);
+      const median = (arr: number[]) =>
+        arr.length % 2
+          ? arr[(arr.length - 1) / 2]
+          : (arr[arr.length / 2 - 1] + arr[arr.length / 2]) / 2;
+      const rough = median(values);
+      const kept = values.filter((v) => v >= rough * 0.5);
+      if (kept.length < 3) return null;
+      const value = median(kept);
+      // Albert 定制版 v1.3：繁中介面顯示通貨中文名（神聖石/崇高/混沌），其他語言保持 div/ex/c
+      const abbrev = currencyAbbrevDisplayName(
+        xchgRateCurrency.value?.abbrev ?? "ex",
+      );
+      const divName = currencyDisplayName("divine", "div");
+      const text =
+        xchgRate.value && value >= xchgRate.value
+          ? `${(value / xchgRate.value).toFixed(2)} ${divName}（${Math.round(value)} ${abbrev}）`
+          : `${value < 10 ? value.toFixed(1) : Math.round(value)} ${abbrev}`;
+      return { text, count: kept.length };
+    });
+
     return {
       t,
+      priceSummary,
       list: searchResult,
       groupedResults: computed(() => {
         if (!slowdown.isReady.value) {

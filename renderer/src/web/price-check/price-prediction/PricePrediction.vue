@@ -104,7 +104,7 @@ import ItemQuickPrice from "@/web/ui/ItemQuickPrice.vue";
 import { ParsedItem } from "@/parser";
 import { artificialSlowdown } from "../trade/artificial-slowdown";
 
-const slowdown = artificialSlowdown(800);
+const slowdown = artificialSlowdown(200) /* Albert 定制版：原 800-900ms 人為延遲縮短，保留短暫防誤觸/防閃爍 */;
 
 export default defineComponent({
   name: "PricePrediction",

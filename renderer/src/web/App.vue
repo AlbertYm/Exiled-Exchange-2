@@ -17,7 +17,8 @@ import OverlayWindow from "./overlay/OverlayWindow.vue";
 @tailwind utilities;
 
 .table-stripped tbody tr:nth-child(odd) {
-  background: #353f52;
+  /* Albert 定制版（金黑风）：斑马纹改暖棕，原为蓝灰 #353f52 */
+  background: #2a2115;
 }
 
 #app {
@@ -48,6 +49,8 @@ import OverlayWindow from "./overlay/OverlayWindow.vue";
 }
 
 ::-webkit-scrollbar-thumb {
+  /* Albert 定制版（金黑风）：滚动条古铜色 */
+  background: #5c4a2a;
   -webkit-box-shadow: inset 0 0 0.375rem rgba(0, 0, 0, 0.5);
 }
 

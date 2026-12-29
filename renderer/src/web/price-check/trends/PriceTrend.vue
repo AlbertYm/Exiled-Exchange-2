@@ -154,7 +154,7 @@ import { PriceCheckWidget } from "@/web/overlay/interfaces";
 import UiItemImg from "@/web/ui/UiItemImg.vue";
 import CoreCurrencyImg from "@/web/ui/CoreCurrencyImg.vue";
 
-const slowdown = artificialSlowdown(800);
+const slowdown = artificialSlowdown(200) /* Albert 定制版：原 800-900ms 人為延遲縮短，保留短暫防誤觸/防閃爍 */;
 
 export default defineComponent({
   components: {

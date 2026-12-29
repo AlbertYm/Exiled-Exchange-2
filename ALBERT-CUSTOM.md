@@ -1,0 +1,80 @@
+# Albert 定制版（基于 Exiled Exchange 2，MIT）
+
+基线：上游 commit a025aeb（v1.0.104 期）。自动更新默认关闭（`--enable-updates` 才开启），防止被上游原版覆盖。
+
+## 改动（9 个文件 + 本文件）
+
+- `renderer/src/web/Config.ts`：默认语言 `cmn-Hant`（繁体中文，设置可改）。
+- `renderer/src/web/background/Leagues.ts`：首次启动/已选联盟失效时优先选 `Conquerors of Wraeclast`，找不到退回上游逻辑；用户改过的选择不覆盖。
+- `renderer/src/web/price-check/CheckedItem.vue`：打开查价即自动搜索（原版稀有装需手点 Search）；仍受设置 `smartInitialSearch`/`lockedInitialSearch` 控制。
+- `renderer/src/web/price-check/trade/TradeListing.vue`：结果区加价格摘要（最便宜 10 条归一化价、剔除低于中位一半的异常低价后取中位；样本 <3 不显示）；人为延迟 900→200ms。
+- `TradeBulk.vue` 900→200ms；`PricePrediction.vue`、`PriceTrend.vue` 800→200ms。
+- `main/src/AppUpdater.ts`：默认停用上游自动更新检查/下载。
+- `renderer/src/web/settings/about.vue`：标注 Albert 定制版与 MIT。
+
+未改：快捷键默认（Ctrl+D / Ctrl+Alt+D / Shift+Space 等，均可在设置改）；默认词缀下限 = 实际值 -10%（`searchStatRange: 10`）；伪属性合并（总抗等）原版已有；默认挂单筛选 `securable`（即时买断），bulk 通货自动切 `online`。
+
+## Windows 本机编译打包（Codex 执行）
+
+前置：Node 24、Git。把本仓库目录拷到本机后：
+
+```powershell
+cd renderer
+npm install        # 上游 lock 与 package.json 不同步，npm ci 会报缺 esbuild，用 npm install
+npm run build      # vue-tsc + vite，产物 renderer\dist
+cd ..\main
+npm install
+npm run build      # 产物 main\dist\main.js
+npm run package    # electron-builder，产物 main\dist\ 下的 Setup/portable exe
+```
+
+产物在 `main\dist\`：`Exiled-Exchange-2-Setup-<版本>.exe`（安装版）与 portable exe。未签名，Windows SmartScreen 需点「仍要运行」。
+
+## 首次运行检查
+
+1. 游戏显示模式：无边框窗口（Windowed Fullscreen），独占全屏悬浮窗不显示。
+2. 设置 → 语言应为繁体中文；联盟应为 Conquerors of Wraeclast；不对就手动改（改完不会被预设覆盖）。
+3. 若之前装过原版 EE2，旧配置在 `%APPDATA%\exiled-exchange-2\apt-data\config.json`，会沿用旧语言/联盟；想吃预设就先备份再删该文件。
+4. 关于页应显示「Albert 定制版」且不自动下载更新。
+
+## 游戏内验收
+
+- 稀有装：悬停 Ctrl+D → 应自动出结果（不用点 Search），顶部有「參考價 ≈」摘要；勾/取消词缀后点 Search 结果随之变。
+- 通货（如崇高石）：Ctrl+D → bulk 报价快速出现，不再等近 1 秒人为延迟。
+- 传奇：Ctrl+D → 自动搜索，摘要价与列表中位大致一致；故意看一条异常低价挂单，摘要不应被它拉低。
+- Ctrl+Alt+D 窗口常驻、Shift+Space 覆盖层、F5 回藏身处均正常。
+
+## v1.1（2026-12-29）
+
+- Ctrl + D 改為固定（常駐）查價窗，方便慢慢篩選；速查版改為 Alt + D。
+- 已有舊設定會自動遷移（僅當快捷鍵仍為上游預設時對調，自訂過的不動）。
+- 驗收：懸停物品按 Ctrl + D，窗口應常駐不消失，可慢慢勾詞綴；Alt + D 為速查，鼠標移開即關。
+
+## v1.2（2026-12-29）PoE 金黑風主題
+
+- 界面換皮，不改功能：深黑底（#14100b）、炭棕面板、米白正文（#f3ead8）、古銅暗金強調色；標題欄金字加暗金底邊、窗口暗金描邊、價格列表斑馬紋暖棕、參考價區金框金字（Fontin 數字）。
+- 稀有度色（普通/魔法/稀有/傳奇）與元素色保持原樣。
+- 實現方式主要是 `renderer/tailwind.config.js` 色板重映射，日後合併上游衝突小。
+- 驗收：查價窗應為黑底金邊、米白字；設定頁同樣換皮；詞綴滑桿為古銅色；參考價數字為金色。
+- 預覽圖：`theme-preview.png`（與補丁同目錄，按真實色板繪製的模擬查價窗）。
+
+## v1.3（2026-12-29）價格通貨名繁體中文
+
+- 繁中介面下，價格列、歸一化價格、參考價摘要的通貨名改繁體中文：如 `14 混沌石（283 崇高）`、`515 崇高石`、`參考價 ≈ 1.00 神聖石（359 崇高）`。其他語言保持原有英文顯示。
+- 譯名取自遊戲資料 `cmn-Hant/items.ndjson`（tradeTag → 正式譯名，共 615 個標籤，含高階/完美通貨如「高階混沌石」）；映射不到的保持原樣。實現：新增 `renderer/src/web/price-check/trade/currency-name.ts`，`assets/data` 新增 `TRADE_TAG_TO_NAME` 映射。
+- TRADE 按鈕接上既有 i18n 鍵 `trade_result.trade`，繁中顯示「交易」（原版預設字串查不到鍵、永遠英文）。
+- 已知未改：篩選器上的 INSTANT / Online / Offline 在 app_i18n.json 無現成譯文鍵，仍顯示英文，待後續補鍵。
+- 驗收：查任意物品，價格列應為中文通貨名、參考價為「神聖石/崇高/混沌」；切英文介面應恢復 chaos/exalted/div 原樣。
+
+## 自动流水线（2026-12-29 起）
+
+- 仓库：AlbertYm/Exiled-Exchange-2（fork 自 Kvan7/Exiled-Exchange-2，MIT，保留原作者声明）
+- 定制分支：`albert-custom`（默认分支）；`master` 保持与上游一致
+- `.github/workflows/albert-pipeline.yml`：每天北京时间 04:00 同步上游 master 并合并到
+  albert-custom；有新内容或手动触发或推送 albert-custom 时，在 Windows 云端打包并发布到
+  本仓库 Releases。合并冲突时流水线失败、不发布，等待人工处理。
+- 版本号：CI 注入 `<上游版本>-albert.<流水线运行号>`，不改仓库里的 package.json，
+  减少合并冲突面。
+- 本地查价器自动更新指向本仓库 Releases（安装版）；便携版不自动下载，需手动下载新版。
+  `--no-updates` 启动参数可停用更新检查。
+- 首次使用需手动安装一次 Releases 里的安装版，之后自动更新接管。

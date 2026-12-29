@@ -68,6 +68,8 @@ export let UNIQUE_NS_NAMES: () => Generator<string> = function* () {};
 export let ITEM_NS_NAMES: () => Generator<string> = function* () {};
 
 export let TRADE_TAG_TO_REF = new Map<string, string>();
+// Albert 定制版：tradeTag -> 目前語言的物品名（繁中介面顯示通貨名用）
+export let TRADE_TAG_TO_NAME = new Map<string, string>();
 
 export let STAT_BY_MATCH_STR: (
   name: string,
@@ -217,8 +219,12 @@ async function loadItems(language: string) {
   ITEM_NS_NAMES = itemNamesFromLines(ITEMS_ITERATOR('": "ITEM"'));
 
   TRADE_TAG_TO_REF = new Map<string, string>();
+  TRADE_TAG_TO_NAME = new Map<string, string>();
   for (const item of ITEMS_ITERATOR('"tradeTag":')) {
     TRADE_TAG_TO_REF.set(item.tradeTag!, item.refName);
+    if (!TRADE_TAG_TO_NAME.has(item.tradeTag!)) {
+      TRADE_TAG_TO_NAME.set(item.tradeTag!, item.name);
+    }
   }
 }
 
