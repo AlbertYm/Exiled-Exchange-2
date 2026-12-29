@@ -79,7 +79,10 @@ jobs:
         working-directory: ./main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
           npm install
           npm run build
-          npx electron-builder build --win -p always -c.publish.provider=github -c.publish.owner=AlbertYm -c.publish.repo=Exiled-Exchange-2 -c.publish.releaseType=release
+          # 发布目标指向 Albert 自己的 fork（命令行 -c.publish.* 在 Windows 上解析有问题，改为改配置文件）
+          node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8');s=s.replace(/publish:\n  - \"github\"/,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,6).join('\n'))"
+          npx electron-builder build --win -p always
