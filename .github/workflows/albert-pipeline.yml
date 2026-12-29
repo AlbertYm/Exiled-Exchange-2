@@ -85,4 +85,10 @@ jobs:
           npm run build
           # 发布目标指向 Albert 自己的 fork（注意 Windows 检出可能是 CRLF，先统一换行再替换）
           node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8').replace(/\r\n/g,'\n');s=s.replace(/^publish:[\s\S]*?(?=^\S)/m,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release\n');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,7).join('\n'))"
+          # 先建版本 tag 并推送，否则 GitHub 不允许为不存在的 tag 创建已发布 Release（422）
+          VERSION=$(node -p "require('./package.json').version")
+          git config user.name "Albert 定制版流水线"
+          git config user.email "actions@github.com"
+          git tag "v$VERSION" || true
+          git push origin "v$VERSION" || true
           npx electron-builder build --win -p always
