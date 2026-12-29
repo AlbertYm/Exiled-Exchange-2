@@ -1,0 +1,85 @@
+name: Albert 定制版流水线
+
+# 同步上游 Kvan7/Exiled-Exchange-2 -> 合并到 albert-custom -> 打包 Windows 版
+# -> 发布到本仓库 Releases，本地查价器从这里自动更新。
+# 合并冲突时流水线失败并停在原地，不会发布坏版本。
+
+on:
+  schedule:
+    - cron: "0 20 * * *" # 每天北京时间 04:00
+  workflow_dispatch:
+  push:
+    branches:
+      - albert-custom
+    paths-ignore:
+      - "docs/**"
+      - "ALBERT-CUSTOM.md"
+      - "README.md"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.merge.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: albert-custom
+          fetch-depth: 0
+      - name: 合并上游 master
+        id: merge
+        run: |
+          git config user.name "Albert 定制版流水线"
+          git config user.email "actions@github.com"
+          git remote add upstream https://github.com/Kvan7/Exiled-Exchange-2.git
+          git fetch upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "上游无新内容，跳过。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git merge --no-edit upstream/master
+            git push origin albert-custom
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: sync
+    if: >-
+      always() &&
+      (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch' ||
+       needs.sync.outputs.changed == 'true') &&
+      (needs.sync.result == 'success' || needs.sync.result == 'skipped')
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: albert-custom
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: 注入定制版本号
+        shell: bash
+        run: |
+          cd main
+          UPSTREAM_VERSION=$(node -p "require('./package.json').version")
+          CUSTOM_VERSION="${UPSTREAM_VERSION}-albert.${{ github.run_number }}"
+          echo "定制版本: $CUSTOM_VERSION (上游 $UPSTREAM_VERSION)"
+          npm version "$CUSTOM_VERSION" --no-git-tag-version
+      - name: 构建 renderer
+        working-directory: ./renderer
+        run: |
+          npm install
+          npm run build
+      - name: 构建并打包 main，发布到 Releases
+        working-directory: ./main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm install
+          npm run build
+          npx electron-builder build --win -p always -c.publish.provider=github -c.publish.owner=AlbertYm -c.publish.repo=Exiled-Exchange-2 -c.publish.releaseType=release
