@@ -62,7 +62,10 @@
         :title="result.accountName"
         @click.stop="openSeller"
       >
-        {{ showSeller === "ign" ? result.ign : result.accountName }}
+        {{ showSeller === "ign" ? result.ign : result.accountName
+        }}<span v-if="cooldownWait > 0" class="text-gray-400">
+          （冷卻 {{ cooldownWait }}s）</span
+        >
       </button>
       <span
         v-if="result.inDemand"
@@ -135,6 +138,7 @@ import {
   currencyDisplayName,
 } from "./currency-name";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
+import { tryOpenSellerLink } from "./seller-link-cooldown";
 
 export default defineComponent({
   name: "TradeItem",
@@ -232,12 +236,26 @@ export default defineComponent({
 
       instance?.destroy();
     });
+    const cooldownWait = ref(0);
+    let cooldownTimer: ReturnType<typeof setInterval> | undefined;
     return {
       t,
+      cooldownWait,
       openSeller() {
-        if (props.getSellerLink && showBrowser) {
-          showBrowser(props.getSellerLink(props.result.accountName));
+        if (!props.getSellerLink || !showBrowser) return;
+        const key = `${props.result.accountName}|${props.item.info?.name ?? ""}`;
+        const { ok, waitSec } = tryOpenSellerLink(key);
+        if (!ok) {
+          cooldownWait.value = waitSec;
+          clearInterval(cooldownTimer);
+          cooldownTimer = setInterval(() => {
+            cooldownWait.value = Math.max(0, cooldownWait.value - 1);
+            if (cooldownWait.value === 0) clearInterval(cooldownTimer);
+          }, 1000);
+          return;
         }
+        cooldownWait.value = 0;
+        showBrowser(props.getSellerLink(props.result.accountName));
       },
       currencyDisplayName,
       currencyAbbrevDisplayName,
