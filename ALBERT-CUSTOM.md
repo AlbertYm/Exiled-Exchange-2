@@ -78,3 +78,12 @@ npm run package    # electron-builder，产物 main\dist\ 下的 Setup/portable 
 - 本地查价器自动更新指向本仓库 Releases（安装版）；便携版不自动下载，需手动下载新版。
   `--no-updates` 启动参数可停用更新检查。
 - 首次使用需手动安装一次 Releases 里的安装版，之后自动更新接管。
+
+## v1.4（2026-12-30）合併上游 v1.0.105
+
+- 上游 v1.0.105（2026-12-30 發布）重點：Bulk Exchange API 棄用（需登入、預設關閉自動搜尋，要用需在查價設定啟用內建瀏覽器登入）、修 Mageblood 重複篩選、poe.ninja 參考價位置、高階/完美掛單歸一化價格、插槽效果、泰文詞綴解析，並更新遊戲資料。定制版全部改動保留（繁中預設、提速 200ms、參考價、Ctrl + D 固定窗、金黑主題、通貨名繁中、商家列、自動更新指向 Albert fork）。
+- 合併衝突 2 處已解：`Config.ts` 上游占用 configVersion 38 做 bulkApi 遷移，本地快捷鍵遷移改為 39（舊定制版 config 已是本地 38，會在 39 遷移補 bulkApi 預設、不覆蓋使用者已改值）；`PriceTrend.vue` 上游延遲 800→250ms，定制版保留 200ms。
+- 累計補丁：`ee2-albert-custom-v1.4.patch`（基於上游 v1.0.105，18 檔；含 v1.3 後的商家列與 fork 自動更新改動）。本地倉庫分支 `albert-merge-v1.0.105`（merge commit cb4db1ae），未 push。
+- 驗證（Linux 雲機）：renderer `npm install` 後 `npm run build`（vue-tsc + vite）通過；補丁在乾淨 v1.0.105 worktree 上 `git apply --check` 通過。未在 Windows/遊戲內實測。
+- 注意：fork 的每日自動同步流水線合併上游時，`Config.ts` 預期同樣衝突（38 版號），需按本版解法處理（本地遷移 39）後流水線才會發布新版。
+- 驗收：通貨查價預設不再自動 bulk 搜尋（上游棄用 bulk API 的新行為，會顯示提示/交易連結）；裝備查價、參考價、Ctrl + D 固定窗、繁中通貨名應與之前一致。

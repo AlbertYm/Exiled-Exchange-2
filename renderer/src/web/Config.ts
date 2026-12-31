@@ -160,8 +160,9 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  // Albert 定制版：38 為本地遷移（Ctrl + D 改固定查價窗），合併上游時注意版號衝突。
-  configVersion: 38,
+  // Albert 定制版：39 為本地遷移（Ctrl + D 改固定查價窗；上游 v1.0.105
+  // 占用 38 做 bulkApi 遷移，合併上游時注意版號衝突）。
+  configVersion: 39,
   overlayKey: "Shift + Space",
   overlayBackground: "rgba(129, 139, 149, 0.15)",
   overlayBackgroundClose: true,
@@ -714,8 +715,20 @@ function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 38) {
-    // Albert 定制版：若查價快捷鍵仍是上游預設（速查 Ctrl + D、固定
-    // Ctrl + Alt + D），對調為固定 Ctrl + D、速查 Alt + D，方便慢慢篩選。
+    // NOTE: v0.16.8? || poe1.0.0 (pre-release)
+    const itemCheck = config.widgets.find(
+      (w) => w.wmType === "price-check",
+    ) as widget.PriceCheckWidget;
+    itemCheck.bulkApi = false;
+    itemCheck.bulkApiHintShow = 10;
+
+    config.configVersion = 38;
+  }
+
+  if (config.configVersion < 39) {
+    // Albert 定制版（原本地遷移 38，上游 v1.0.105 占用 38 後改為 39）：
+    // 若查價快捷鍵仍是上游預設（速查 Ctrl + D、固定 Ctrl + Alt + D），
+    // 對調為固定 Ctrl + D、速查 Alt + D，方便慢慢篩選。
     // 使用者自訂過的快捷鍵不動。
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
@@ -728,8 +741,12 @@ function upgradeConfig(_config: Config): Config {
       priceCheck.hotkeyHold = "Alt";
       priceCheck.hotkeyLocked = "Ctrl + D";
     }
+    // 舊定制版的 configVersion 已是本地 38，會跳過上游 38 的 bulkApi
+    // 遷移；欄位缺失時在這裡補上游預設，已有值（使用者改過）不覆蓋。
+    priceCheck.bulkApi ??= false;
+    priceCheck.bulkApiHintShow ??= 10;
 
-    config.configVersion = 38;
+    config.configVersion = 39;
   }
 
   /* eslint-enable */

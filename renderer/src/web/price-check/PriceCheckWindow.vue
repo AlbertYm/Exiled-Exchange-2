@@ -210,6 +210,8 @@ export default defineComponent({
         listingType: "securable",
         savedAugments: {},
         showItemCheck: true,
+        bulkApi: false,
+        bulkApiHintShow: 10,
       };
     },
   } satisfies WidgetSpec,
