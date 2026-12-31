@@ -173,6 +173,7 @@ jobs:
 
       - name: 同步失败自动发 Issue 告警
         if: failure()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -192,11 +193,11 @@ jobs:
             fi
           } > "$BODY_FILE"
 
-          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1 || true)
           if [[ -n "$EXISTING" ]]; then
-            gh issue comment "$EXISTING" --body-file "$BODY_FILE"
+            gh issue comment "$EXISTING" -R "${{ github.repository }}" --body-file "$BODY_FILE"
           else
-            gh issue create --title "$ALERT_TITLE" --body-file "$BODY_FILE"
+            gh issue create -R "${{ github.repository }}" --title "$ALERT_TITLE" --body-file "$BODY_FILE"
           fi
 
   build:
@@ -254,6 +255,7 @@ jobs:
           npx electron-builder build --win nsis -p always
       - name: 构建失败自动发 Issue 告警
         if: failure()
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -268,21 +270,22 @@ jobs:
             echo "- 触发方式：\`${{ github.event_name }}\`"
           } > "$BODY_FILE"
 
-          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1 || true)
           if [[ -n "$EXISTING" ]]; then
-            gh issue comment "$EXISTING" --body-file "$BODY_FILE"
+            gh issue comment "$EXISTING" -R "${{ github.repository }}" --body-file "$BODY_FILE"
           else
-            gh issue create --title "$ALERT_TITLE" --body-file "$BODY_FILE"
+            gh issue create -R "${{ github.repository }}" --title "$ALERT_TITLE" --body-file "$BODY_FILE"
           fi
       - name: 构建恢复自动关闭告警 Issue
         if: success()
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           ALERT_TITLE="[流水线告警] Albert 定制版自动同步或构建失败"
-          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1 || true)
           if [[ -n "$EXISTING" ]]; then
-            gh issue close "$EXISTING" --comment "✅ 流水线已恢复正常并完成新版本构建发布：${RUN_URL}"
+            gh issue close "$EXISTING" -R "${{ github.repository }}" --comment "✅ 流水线已恢复正常并完成新版本构建发布：${RUN_URL}"
           fi
