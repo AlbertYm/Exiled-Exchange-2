@@ -246,12 +246,14 @@ jobs:
           npm run prepare:price-patch-runtime
           # 发布目标指向 Albert 自己的 fork（注意 Windows 检出可能是 CRLF，先统一换行再替换）
           node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8').replace(/\r\n/g,'\n');s=s.replace(/^publish:[\s\S]*?(?=^\S)/m,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release\n');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,7).join('\n'))"
-          # 先建版本 tag 并推送，否则 GitHub 不允许为不存在的 tag 创建已发布 Release（422）
+          # 先建版本 tag 与 Release，彻底避免 electron-builder 并发上传 .exe/.blockmap 时撞 422 already_exists
           VERSION=$(node -p "require('./package.json').version")
           git config user.name "Albert 定制版流水线"
           git config user.email "actions@github.com"
           git tag "v$VERSION" || true
           git push origin "v$VERSION" || true
+          gh release view "v$VERSION" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "v$VERSION" -R "${{ github.repository }}" --title "$VERSION" --generate-notes
           npx electron-builder build --win nsis -p always
       - name: 构建失败自动发 Issue 告警
         if: failure()
