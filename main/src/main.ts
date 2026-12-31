@@ -16,6 +16,8 @@ import { GameLogWatcher } from "./host-files/GameLogWatcher";
 import { HttpProxy } from "./proxy";
 import { installExtension, VUEJS_DEVTOOLS } from "electron-devtools-installer";
 import { FileWriter } from "./host-files/FileWriter";
+import { PricePatchManager } from "./price-patch/PricePatchManager";
+import { addPricePatchRoutes } from "./price-patch/routes";
 
 if (!app.requestSingleInstanceLock()) {
   app.exit();
@@ -72,6 +74,12 @@ let tray: AppTray;
     const _httpProxy = new HttpProxy(server, logger);
     const fileWriter = new FileWriter(eventPipe, logger);
     const gameLogWatcher = new GameLogWatcher(eventPipe, logger, fileWriter);
+    const pricePatch = new PricePatchManager(eventPipe, logger);
+    addPricePatchRoutes(server, pricePatch);
+    tray.attachPricePatch(pricePatch);
+    app.on("before-quit", () => {
+      pricePatch.dispose();
+    });
 
     if (process.env.VITE_DEV_SERVER_URL) {
       try {

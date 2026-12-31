@@ -32,7 +32,7 @@
       </div>
     </div>
     <div
-      :class="$style.window"
+      :class="[$style.window, { [$style.windowWide]: isPricePatchTab }]"
       class="layout-column grow"
       :onMouseenter="hidePodium"
     >
@@ -110,6 +110,7 @@ import {
   inject,
   reactive,
   watch,
+  onUnmounted,
 } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -142,6 +143,7 @@ import SettingsItemSearch from "../item-search/settings-item-search.vue";
 import SettingsLeveling from "../leveling/settings-leveling.vue";
 import SettingsLibrary from "../library/settings-library.vue";
 import SettingsCounter from "../counter/settings-counter.vue";
+import SettingsPricePatch from "../price-patch/SettingsPricePatch.vue";
 import { disableWidget, enableWidget, findWidget } from "./utils";
 
 function shuffle<T>(array: T[]): T[] {
@@ -190,12 +192,8 @@ export default defineComponent({
     const wm = inject<WidgetManager>("wm")!;
     const { t } = useI18n();
 
-    nextTick(() => {
-      props.config.wmWants = "hide";
-    });
-
     const selectedComponent = shallowRef<Component>(SettingsHotkeys);
-
+    const selectedWmId = shallowRef<number | null>(null);
     const podiumVisible = shallowRef(false);
     const patrons = shallowRef<Array<typeof APP_PATRONS>>([]);
 
@@ -219,10 +217,33 @@ export default defineComponent({
       },
     );
 
-    const selectedWmId = shallowRef<number | null>(null);
     const configWidget = computed(() =>
       configClone.value?.widgets.find((w) => w.wmId === selectedWmId.value),
     );
+
+    function openPricePatchFromHash() {
+      if (!Host.isElectron && window.location.hash === "#price-patch") {
+        selectedWmId.value = null;
+        selectedComponent.value = SettingsPricePatch;
+        wm.show(props.config.wmId);
+        if (!configClone.value) {
+          configClone.value = reactive(JSON.parse(JSON.stringify(AppConfig())));
+        }
+        return true;
+      }
+      return false;
+    }
+
+    nextTick(() => {
+      if (!openPricePatchFromHash()) {
+        props.config.wmWants = "hide";
+      }
+    });
+
+    window.addEventListener("hashchange", openPricePatchFromHash);
+    onUnmounted(() => {
+      window.removeEventListener("hashchange", openPricePatchFromHash);
+    });
 
     watch(
       () => props.config.wmFlags,
@@ -309,6 +330,9 @@ export default defineComponent({
       quit,
       menuItems,
       selectedComponent,
+      isPricePatchTab: computed(
+        () => selectedComponent.value === SettingsPricePatch,
+      ),
       configClone,
       configWidget,
       patrons,
@@ -356,6 +380,7 @@ function menuByType(type?: string) {
         [SettingsHotkeys, SettingsChat],
         [SettingsGeneral],
         [SettingsPricecheck, SettingsMaps, SettingsItemcheck],
+        [SettingsPricePatch],
         [SettingsLeveling],
         [SettingsHelp, SettingsDebug, SettingsAbout],
       ];
@@ -390,6 +415,11 @@ function flatJoin<T, J>(arr: T[][], joinEl: () => J) {
     animation-name: slideInDown;
     animation-duration: 1s;
   }
+}
+
+.windowWide {
+  max-width: min(94vw, 72rem);
+  max-height: min(92vh, 54rem);
 }
 
 .menu-item {
@@ -434,6 +464,11 @@ function flatJoin<T, J>(arr: T[][], joinEl: () => J) {
     animation-name: slideInDown;
     animation-duration: 1s;
   }
+}
+
+.windowWide {
+  max-width: min(94vw, 72rem);
+  max-height: min(92vh, 54rem);
 }
 
 @keyframes slide {

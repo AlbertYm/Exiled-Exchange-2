@@ -1,3 +1,5 @@
+import type { PricePatchSnapshot, ProgressEvent } from "./price-patch";
+
 export interface HostConfig {
   shortcuts: ShortcutAction[];
   restoreClipboard: boolean;
@@ -95,7 +97,9 @@ export type IpcEvent =
   | IpcConfigChanged
   | IpcUserAction
   | IpcWriteToFile
-  | IpcReparseLog;
+  | IpcReparseLog
+  | IpcPricePatchSnapshot
+  | IpcPricePatchProgress;
 
 export type IpcEventPayload<
   Name extends IpcEvent["name"],
@@ -211,6 +215,16 @@ type IpcGameLog = Event<
 type IpcReparseLog = Event<"CLIENT->MAIN::re-parse-log">;
 
 type IpcUpdaterState = Event<"MAIN->CLIENT::updater-state", UpdateInfo>;
+
+type IpcPricePatchSnapshot = Event<
+  "MAIN->CLIENT::price-patch-snapshot",
+  PricePatchSnapshot
+>;
+
+type IpcPricePatchProgress = Event<
+  "MAIN->CLIENT::price-patch-progress",
+  ProgressEvent
+>;
 
 // Hotkeyable actions are defined in `ShortcutAction`.
 // Actions below are triggered by user interaction with the UI.

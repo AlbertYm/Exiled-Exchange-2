@@ -21,6 +21,9 @@ win:
   target:
     - "nsis"
     - "portable"
+  extraResources:
+    - from: ".price-patch-runtime"
+      to: "price-patch-engine"
 linux:
   target:
     - "AppImage"

@@ -28,3 +28,8 @@ docs/.vitepress/dist
 docs/.vitepress/cache
 
 *.bin
+
+# Price Patch runtime staging & cached standalone runtimes
+main/.price-patch-runtime/
+main/.price-patch-runtime-stage-*/
+price-patch-engine/build/downloads/

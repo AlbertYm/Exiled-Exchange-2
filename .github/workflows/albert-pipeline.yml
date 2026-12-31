@@ -62,6 +62,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: price-patch-engine/build/downloads
+          key: runtimes-python31317-dotnet8034
       - name: 注入定制版本号
         shell: bash
         run: |
@@ -83,6 +87,7 @@ jobs:
         run: |
           npm install
           npm run build
+          npm run prepare:price-patch-runtime
           # 发布目标指向 Albert 自己的 fork（注意 Windows 检出可能是 CRLF，先统一换行再替换）
           node -e "const fs=require('fs');let s=fs.readFileSync('electron-builder.yml','utf8').replace(/\r\n/g,'\n');s=s.replace(/^publish:[\s\S]*?(?=^\S)/m,'publish:\n  provider: github\n  owner: AlbertYm\n  repo: Exiled-Exchange-2\n  releaseType: release\n');fs.writeFileSync('electron-builder.yml',s);console.log(s.split('\n').slice(0,7).join('\n'))"
           # 先建版本 tag 并推送，否则 GitHub 不允许为不存在的 tag 创建已发布 Release（422）

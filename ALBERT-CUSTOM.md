@@ -87,3 +87,22 @@ npm run package    # electron-builder，产物 main\dist\ 下的 Setup/portable 
 - 驗證（Linux 雲機）：renderer `npm install` 後 `npm run build`（vue-tsc + vite）通過；補丁在乾淨 v1.0.105 worktree 上 `git apply --check` 通過。未在 Windows/遊戲內實測。
 - 注意：fork 的每日自動同步流水線合併上游時，`Config.ts` 預期同樣衝突（38 版號），需按本版解法處理（本地遷移 39）後流水線才會發布新版。
 - 驗收：通貨查價預設不再自動 bulk 搜尋（上游棄用 bulk API 的新行為，會顯示提示/交易連結）；裝備查價、參考價、Ctrl + D 固定窗、繁中通貨名應與之前一致。
+
+## v1.5（2026-12-31）整合 POE2 物價補丁（源自 weixiao030/poe2_price v1.2.3）
+
+- 將 POE2 物價補丁功能完整整合進 Exiled Exchange 2 單一安裝包與進程，界面沿用 PoE 金黑風主題，並將新增程式碼盡量隔離於獨立目錄以降低後續同步上游 Kvan7 的合併衝突：
+  - `price-patch-engine/`：POE2 補丁引擎腳本、原生解包/寫入工具（`BundleExtractor` / `GGPKExtractor` / `PatchBundle3` / `PatchBundledGGPK3`）與國服/國際服還原種子。
+  - `main/scripts/prepare-price-patch-runtime.mjs`：建置與 CI 階段自動下載並校驗 SHA-256 的免安裝 Python 3.13.17 與 .NET 8.0.34 執行環境，產生 `manifest.json` 並透過 `electron-builder.yml`（`win.extraResources`）打進安裝包。
+  - `main/src/price-patch/` + `ipc/price-patch.ts`：完整保留 POE2 國際服/國服客戶端自動識別與手動選擇、價格賽季獲取、更新範圍（通貨/傳奇/碑牌/碑牌詞綴/島嶼傳言提示）、5 檔動態價簽自訂配色、一鍵更新與還原、每小時自動更新排程（遊戲執行中每 2 分鐘避讓重查）、最近 50 筆執行紀錄、實時串流日誌、日誌匯出與 7 天舊檔清理。
+  - `renderer/src/web/price-patch/`：整合於 EE2 設定頁的「物價補丁」分頁；未開遊戲時可從系統托盤右鍵「物价补丁（在浏览器打开）」直達 `http://localhost:<port>/#price-patch`，並支援托盤即時狀態顯示與一鍵觸發自動更新。
+- 軟體自動更新統一由 `AlbertYm/Exiled-Exchange-2` Releases 負責（`.github/workflows/albert-pipeline.yml` 已接入 `prepare:price-patch-runtime` 與執行環境快取）。
+- Windows 本機完整建置順序：
+  ```powershell
+  cd renderer
+  npm install
+  npm run build
+  cd ..\main
+  npm install
+  npm run build
+  npm run package    # 會先執行 prepare:price-patch-runtime，再以 electron-builder 打包
+  ```
