@@ -1,13 +1,29 @@
 name: Albert 定制版流水线
 
-# 同步上游 Kvan7/Exiled-Exchange-2 -> 合并到 albert-custom -> 打包 Windows 版
-# -> 发布到本仓库 Releases，本地查价器从这里自动更新。
-# 合并冲突时流水线失败并停在原地，不会发布坏版本。
+# 双上游全自动流水线（无需外部 Bot）：
+# 1. 每天北京时间 04:00（或手动触发）自动同步：
+#    - Kvan7/Exiled-Exchange-2 (master -> 合并到 albert-custom)
+#    - weixiao030/poe2_price (main -> 同步 POE2 补丁引擎到 price-patch-engine/ 并做契约校验)
+# 2. 任一上游有实质变更（或推送 albert-custom / 手动勾选强制打包）时，在 Windows 云端打包并发布到 Releases。
+# 3. 合并冲突、契约破坏或构建失败时自动创建/更新 GitHub Issue 告警，恢复成功后自动关闭告警。
 
 on:
   schedule:
     - cron: "0 20 * * *" # 每天北京时间 04:00
   workflow_dispatch:
+    inputs:
+      sync_ee2:
+        description: "同步上游 Kvan7/Exiled-Exchange-2 (master)"
+        type: boolean
+        default: true
+      sync_poe2_price:
+        description: "同步上游 weixiao030/poe2_price (POE2 补丁引擎)"
+        type: boolean
+        default: true
+      force_build:
+        description: "上游无更新时也强制重新打包发布"
+        type: boolean
+        default: false
   push:
     branches:
       - albert-custom
@@ -18,32 +34,169 @@ on:
 
 permissions:
   contents: write
+  issues: write
+
+concurrency:
+  group: albert-pipeline-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   sync:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     outputs:
-      changed: ${{ steps.merge.outputs.changed }}
+      changed: ${{ steps.sync.outputs.changed }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: albert-custom
           fetch-depth: 0
-      - name: 合并上游 master
-        id: merge
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: 同步双上游（Exiled-Exchange-2 + poe2_price）
+        id: sync
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SYNC_EE2: ${{ inputs.sync_ee2 }}
+          SYNC_POE2_PRICE: ${{ inputs.sync_poe2_price }}
         run: |
+          set -euo pipefail
+          ERR_FILE="$RUNNER_TEMP/pipeline-error.md"
+          rm -f "$ERR_FILE"
+          ANY_CHANGED=false
+
           git config user.name "Albert 定制版流水线"
           git config user.email "actions@github.com"
-          git remote add upstream https://github.com/Kvan7/Exiled-Exchange-2.git
-          git fetch upstream master
-          if git merge-base --is-ancestor upstream/master HEAD; then
-            echo "上游无新内容，跳过。"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git merge --no-edit upstream/master
+
+          # 1) 同步上游 Kvan7/Exiled-Exchange-2 (master)
+          if [[ "$EVENT_NAME" == "schedule" || "$SYNC_EE2" == "true" ]]; then
+            echo "=== 检查上游 Kvan7/Exiled-Exchange-2 (master) ==="
+            git remote remove upstream 2>/dev/null || true
+            git remote add upstream https://github.com/Kvan7/Exiled-Exchange-2.git
+            git fetch upstream master
+            if git merge-base --is-ancestor upstream/master HEAD; then
+              echo "Kvan7/Exiled-Exchange-2 无新内容，跳过。"
+            else
+              if ! git merge --no-edit upstream/master; then
+                CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+                {
+                  echo "### 失败阶段：合并上游 \`Kvan7/Exiled-Exchange-2\` 产生代码冲突"
+                  echo ""
+                  echo "冲突文件列表："
+                  echo '```'
+                  echo "${CONFLICTS:-（请查看流水线日志）}"
+                  echo '```'
+                } > "$ERR_FILE"
+                git merge --abort || true
+                exit 1
+              fi
+              echo "已干净合并 Kvan7/Exiled-Exchange-2。"
+              ANY_CHANGED=true
+            fi
+          fi
+
+          # 2) 同步上游 weixiao030/poe2_price (main -> POE2 引擎)
+          if [[ "$EVENT_NAME" == "schedule" || "$SYNC_POE2_PRICE" == "true" ]]; then
+            echo "=== 检查上游 weixiao030/poe2_price (main) ==="
+            RECORDED_SHA=""
+            if [[ -f "price-patch-engine/.upstream-sync.json" ]]; then
+              RECORDED_SHA=$(node -p "JSON.parse(require('fs').readFileSync('price-patch-engine/.upstream-sync.json','utf8')).commit || ''")
+            fi
+            REMOTE_SHA=$(git ls-remote https://github.com/weixiao030/poe2_price.git refs/heads/main | awk '{print $1}')
+            if [[ -z "$REMOTE_SHA" ]]; then
+              echo "### 失败阶段：无法获取 \`weixiao030/poe2_price\` 远端 HEAD" > "$ERR_FILE"
+              exit 1
+            fi
+            if [[ "$REMOTE_SHA" == "$RECORDED_SHA" ]]; then
+              echo "weixiao030/poe2_price 无新提交（${REMOTE_SHA:0:7}），跳过。"
+            else
+              echo "检测到 weixiao030/poe2_price 新提交：${RECORDED_SHA:0:7} -> ${REMOTE_SHA:0:7}"
+              UPSTREAM_DIR="$RUNNER_TEMP/poe2_price_upstream"
+              rm -rf "$UPSTREAM_DIR"
+              git clone --depth 1 --filter=blob:none --sparse --branch main \
+                https://github.com/weixiao030/poe2_price.git "$UPSTREAM_DIR"
+              git -C "$UPSTREAM_DIR" sparse-checkout set --no-cone \
+                '/物价补丁/**' \
+                '/restore-seeds/**' \
+                '/build/prepare_runtime.ps1' \
+                '/使用许可.md' \
+                '/docs/第三方工具说明.md' \
+                '/desktop/package.json'
+
+              SYNC_LOG="$RUNNER_TEMP/poe2-price-sync.log"
+              if ! node main/scripts/sync-price-patch-engine.mjs \
+                --source "$UPSTREAM_DIR" \
+                --commit "$REMOTE_SHA" > "$SYNC_LOG" 2>&1; then
+                {
+                  echo "### 失败阶段：同步 \`weixiao030/poe2_price\` 引擎失败或契约校验未通过"
+                  echo ""
+                  echo '```'
+                  cat "$SYNC_LOG"
+                  echo '```'
+                } > "$ERR_FILE"
+                cat "$SYNC_LOG" >&2
+                exit 1
+              fi
+              cat "$SYNC_LOG"
+
+              ENGINE_DIFF=$(git status --porcelain -- price-patch-engine ':!price-patch-engine/.upstream-sync.json')
+              if [[ -n "$ENGINE_DIFF" ]]; then
+                node main/scripts/sync-price-patch-engine.mjs \
+                  --source "$UPSTREAM_DIR" \
+                  --commit "$REMOTE_SHA" \
+                  --write-meta
+                UPSTREAM_VER=$(node -p "JSON.parse(require('fs').readFileSync('price-patch-engine/.upstream-sync.json','utf8')).version || ''")
+                git add price-patch-engine
+                if [[ -n "$UPSTREAM_VER" ]]; then
+                  COMMIT_MSG="自动同步上游 poe2_price 引擎（v${UPSTREAM_VER} @ ${REMOTE_SHA:0:7}）"
+                else
+                  COMMIT_MSG="自动同步上游 poe2_price 引擎（${REMOTE_SHA:0:7}）"
+                fi
+                git commit -m "$COMMIT_MSG"
+                echo "已同步 POE2 引擎：$COMMIT_MSG"
+                ANY_CHANGED=true
+              else
+                echo "weixiao030/poe2_price 仅变动非 POE2 引擎文件（如 POE1/文档/桌面壳），无需重新发版。"
+                git checkout -- price-patch-engine
+                git clean -fd price-patch-engine
+              fi
+            fi
+          fi
+
+          if [[ "$ANY_CHANGED" == "true" ]]; then
             git push origin albert-custom
             echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 同步失败自动发 Issue 告警
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ALERT_TITLE="[流水线告警] Albert 定制版自动同步或构建失败"
+          BODY_FILE="$RUNNER_TEMP/issue-body.md"
+          {
+            echo "自动同步上游任务失败，已停止发布以保护现网版本。"
+            echo ""
+            echo "- 流水线运行：${RUN_URL}"
+            echo "- 触发方式：\`${{ github.event_name }}\`"
+            echo ""
+            if [[ -f "$RUNNER_TEMP/pipeline-error.md" ]]; then
+              cat "$RUNNER_TEMP/pipeline-error.md"
+            else
+              echo "请打开上方流水线日志查看具体错误。"
+            fi
+          } > "$BODY_FILE"
+
+          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          if [[ -n "$EXISTING" ]]; then
+            gh issue comment "$EXISTING" --body-file "$BODY_FILE"
+          else
+            gh issue create --title "$ALERT_TITLE" --body-file "$BODY_FILE"
           fi
 
   build:
@@ -51,7 +204,7 @@ jobs:
     if: >-
       always() &&
       (github.event_name == 'push' ||
-       github.event_name == 'workflow_dispatch' ||
+       inputs.force_build == true ||
        needs.sync.outputs.changed == 'true') &&
       (needs.sync.result == 'success' || needs.sync.result == 'skipped')
     runs-on: windows-2025
@@ -65,7 +218,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: price-patch-engine/build/downloads
-          key: runtimes-python31317-dotnet8034
+          key: runtimes-${{ hashFiles('price-patch-engine/build/prepare_runtime.ps1') }}
       - name: 注入定制版本号
         shell: bash
         run: |
@@ -74,17 +227,19 @@ jobs:
           CUSTOM_VERSION="${UPSTREAM_VERSION}-albert.${{ github.run_number }}"
           echo "定制版本: $CUSTOM_VERSION (上游 $UPSTREAM_VERSION)"
           npm version "$CUSTOM_VERSION" --no-git-tag-version
-      - name: 构建 renderer
+      - name: 构建并校验 renderer
         working-directory: ./renderer
         run: |
           npm install
           npm run build
+          npx vitest run specs/web/price-patch/price-patch.test.ts
       - name: 构建并打包 main，发布到 Releases
         working-directory: ./main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
+          set -euo pipefail
           npm install
           npm run build
           npm run prepare:price-patch-runtime
@@ -97,3 +252,37 @@ jobs:
           git tag "v$VERSION" || true
           git push origin "v$VERSION" || true
           npx electron-builder build --win nsis -p always
+      - name: 构建失败自动发 Issue 告警
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ALERT_TITLE="[流水线告警] Albert 定制版自动同步或构建失败"
+          BODY_FILE="$RUNNER_TEMP/build-issue-body.md"
+          {
+            echo "Windows 云端编译或打包发布失败，请检查日志。"
+            echo ""
+            echo "- 流水线运行：${RUN_URL}"
+            echo "- 触发方式：\`${{ github.event_name }}\`"
+          } > "$BODY_FILE"
+
+          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          if [[ -n "$EXISTING" ]]; then
+            gh issue comment "$EXISTING" --body-file "$BODY_FILE"
+          else
+            gh issue create --title "$ALERT_TITLE" --body-file "$BODY_FILE"
+          fi
+      - name: 构建恢复自动关闭告警 Issue
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ALERT_TITLE="[流水线告警] Albert 定制版自动同步或构建失败"
+          EXISTING=$(gh issue list --state open --search "in:title \"$ALERT_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ALERT_TITLE\") | .number" | head -n 1)
+          if [[ -n "$EXISTING" ]]; then
+            gh issue close "$EXISTING" --comment "✅ 流水线已恢复正常并完成新版本构建发布：${RUN_URL}"
+          fi
